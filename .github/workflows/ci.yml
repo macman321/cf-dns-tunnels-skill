@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SKILL.md has name and description in its frontmatter
+        run: |
+          head -1 SKILL.md | grep -qx -- '---'
+          fm=$(awk 'NR==1{next} /^---$/{exit} {print}' SKILL.md)
+          echo "$fm" | grep -q '^name: '
+          echo "$fm" | grep -q '^description: '
+      - name: Relative links in README resolve
+        run: |
+          grep -o '](\([^)#:]*\))' README.md | sed 's/^](//;s/)$//' | sort -u | while read -r f; do
+            [ -z "$f" ] || [ -e "$f" ] || { echo "missing: $f"; exit 1; }
+          done
+      - name: No secrets committed
+        run: |
+          if grep -rEn --exclude-dir=.git '(ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|cfut_[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY)' .; then
+            echo "possible secret found"; exit 1
+          fi
