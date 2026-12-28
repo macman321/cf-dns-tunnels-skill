@@ -1,7 +1,7 @@
 ---
 name: cf-dns-tunnels
-description: Manage Cloudflare DNS records and Tunnel hostnames with the official cf CLI: add, list, delete, verify, and fix SSL or Access problems.
-version: 0.1.1
+description: "Manage Cloudflare DNS records and Tunnel hostnames with the official cf CLI: add, list, delete, verify, and fix SSL or Access problems."
+version: 0.1.2
 homepage: https://github.com/macman321/cf-dns-tunnels-skill
 metadata:
   {
