@@ -1,7 +1,7 @@
 ---
 name: cf-dns-tunnels
 description: "Manage Cloudflare DNS records and Tunnel hostnames with the official cf CLI: add, list, delete, verify, and fix SSL or Access problems."
-version: 0.1.4
+version: 0.1.5
 homepage: https://github.com/macman321/cf-dns-tunnels-skill
 metadata:
   {
@@ -36,7 +36,11 @@ zone, hostnames and tunnels the user named.
 
 - **Files read:** `~/.cloudflared/` (a directory listing and `config.yml`, to see how a tunnel is managed).
 - **Files written:** `~/.cloudflared/config.yml` and its `.bak` copy, only when the user asked to add a hostname to a
-  locally managed tunnel; `record-backup.json` in the current folder before a delete. Nothing else.
+  locally managed tunnel; `record-backup.json` in the current folder before a delete. Nothing else of yours.
+  **One cache you should know about:** `cloudflared access login` makes `cloudflared` itself store a sign-in token
+  for that hostname under `~/.cloudflared/` (a file ending in `-token`). It runs only if the user says yes to that
+  exact command; the user signs in in their own browser; you never read, print or copy the token file, and never run
+  `cloudflared access token`. To remove it, the user deletes that file.
 - **Commands run:** `cf` (DNS records and tunnel configuration), `cloudflared` (tunnel list, validate, route dns),
   `dig`, `curl` (never following redirects), `pgrep`. A tunnel restart (`launchctl`, `systemctl` or `pm2`) is
   only ever shown to the user as an exact command; see "Ask before every change". No package manager
@@ -44,7 +48,9 @@ zone, hostnames and tunnels the user named.
 - **Network:** only the Cloudflare API through `cf`, DNS lookups (`dig @1.1.1.1`) and HTTPS requests to the
   hostnames the user named, to check a change. A redirect to any other host is reported, not followed. No other
   hosts.
-- **Secrets:** none. The user signs in with `cf auth login`; you never see or handle an API token.
+- **Secrets:** none handled by you. The user signs in with `cf auth login`; you never see or handle an API token.
+  The only stored credentials are the ones `cf` and `cloudflared` keep for themselves after the user signs in
+  (see the token cache above); you do not open them.
 
 ## Before you start
 
@@ -80,6 +86,9 @@ Every write needs a yes from the user first, each time, with the exact command s
    or the exact YAML diff, and wait. These have no dry-run; `cloudflared tunnel ingress validate` is the check.
 3. A service restart (`sudo launchctl ...`, `sudo systemctl ...`, `pm2 restart ...`): show the exact command and
    wait. Do not run `sudo` yourself; give the user the command to run.
+
+4. `cloudflared access login <url>` (it stores a sign-in token under `~/.cloudflared/`, see "What this skill
+   touches"): show the exact command and wait. Everything else in the Access section is a read.
 
 A yes for one change is not a yes for the next. Reads (`list`, `dig`, `curl`, `pgrep`) need no ask.
 
@@ -189,9 +198,11 @@ A `302` to `<team>.cloudflareaccess.com` means Access protects the hostname: DNS
 sign-in is required. To test through it with `cloudflared`:
 
 ```bash
-cloudflared access login https://app.example.com    # opens a browser for the user
-cloudflared access curl https://app.example.com/
+cloudflared access login https://app.example.com    # only after a yes: stores a token under ~/.cloudflared/; opens a browser for the user
+cloudflared access curl https://app.example.com/    # request to that one hostname, with the cached token
 ```
+
+`cloudflared access curl` talks only to the hostname the user named; do not pass it `-L` or any other hostname.
 
 If the user lands on a blank page after signing in, the hostname they started on is not routed anywhere: add it
 to the tunnel, or remove the stray DNS record.
